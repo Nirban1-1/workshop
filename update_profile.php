@@ -11,6 +11,9 @@ include 'header2.php';
 
 $user_id = $_SESSION['user']['user_id'];
 
+// Initialize error variable
+$error = "";
+
 // Fetch user info
 $sql_user = "SELECT full_name, email FROM users WHERE user_id = ?";
 $stmt_user = $conn->prepare($sql_user);
@@ -45,8 +48,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $stmt_update_user->bind_param("ssi", $full_name, $email, $user_id);
     $stmt_update_user->execute();
 
-    // Insert new car
-    if (!empty($_POST['car_license_no'])) {
+    // Insert new car if provided
+    if (!empty($_POST['car_license_no']) && !empty($_POST['car_engine_no'])) {
 
         $car_license_no = trim($_POST['car_license_no']);
         $car_engine_no = trim($_POST['car_engine_no']);
@@ -54,29 +57,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $car_year = (int)$_POST['car_year'];
         $car_color = trim($_POST['car_color']);
 
-        $insert_car_sql = "INSERT INTO cars 
-        (user_id, car_license_no, car_engine_no, car_model, car_year, car_color) 
-        VALUES (?, ?, ?, ?, ?, ?)";
+        // Check duplicate license or engine number
+        $check_sql = "SELECT car_id FROM cars WHERE car_license_no = ? OR car_engine_no = ?";
+        $stmt_check = $conn->prepare($check_sql);
+        $stmt_check->bind_param("ss", $car_license_no, $car_engine_no);
+        $stmt_check->execute();
+        $result_check = $stmt_check->get_result();
 
-        $stmt_insert_car = $conn->prepare($insert_car_sql);
-        $stmt_insert_car->bind_param(
-            "isssis",
-            $user_id,
-            $car_license_no,
-            $car_engine_no,
-            $car_model,
-            $car_year,
-            $car_color
-        );
-
-        $stmt_insert_car->execute();
+        if ($result_check->num_rows > 0) {
+            $error = "❌ This car license or engine number already exists.";
+        } else {
+            $insert_car_sql = "INSERT INTO cars 
+                (user_id, car_license_no, car_engine_no, car_model, car_year, car_color) 
+                VALUES (?, ?, ?, ?, ?, ?)";
+            $stmt_insert_car = $conn->prepare($insert_car_sql);
+            $stmt_insert_car->bind_param(
+                "isssis",
+                $user_id,
+                $car_license_no,
+                $car_engine_no,
+                $car_model,
+                $car_year,
+                $car_color
+            );
+            $stmt_insert_car->execute();
+        }
     }
 
     $_SESSION['user']['full_name'] = $full_name;
     $_SESSION['user']['email'] = $email;
 
-    header("Location: update_profile.php");
-    exit();
+    // Only redirect if no error
+    if (empty($error)) {
+        header("Location: update_profile.php");
+        exit();
+    }
 }
 
 $stmt_user->close();
@@ -98,6 +113,13 @@ $conn->close();
 <div class="container">
 
 <h2>Update Profile</h2>
+
+<!-- Display error if any -->
+<?php if (!empty($error)): ?>
+    <div style="color:red; font-weight:bold; margin-bottom: 10px;">
+        <?php echo $error; ?>
+    </div>
+<?php endif; ?>
 
 <form action="update_profile.php" method="post">
 

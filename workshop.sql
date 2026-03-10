@@ -28,8 +28,8 @@ CREATE TABLE users (
 CREATE TABLE cars (
     car_id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
-    car_license_no VARCHAR(50) NOT NULL,
-    car_engine_no VARCHAR(50) NOT NULL,
+    car_license_no VARCHAR(50) NOT NULL UNIQUE,
+    car_engine_no VARCHAR(50) NOT NULL UNIQUE,
     car_model VARCHAR(100),
     car_year YEAR,         
     car_color VARCHAR(30),  
